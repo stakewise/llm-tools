@@ -25,7 +25,6 @@ Entities that describe a vault — its identity, performance, access controls, M
     imageUrl
     apy
     baseApy
-    extraApy
     allocatorMaxBoostApy
     totalAssets
     capacity
@@ -80,7 +79,6 @@ Identity and metadata:
 Performance and economics:
 - `apy: BigDecimal!` — current weekly-averaged annual APY, **already in percent** (e.g. `"2.71"` = 2.71%; do NOT multiply by 100).
 - `baseApy: BigDecimal!` — staking-only portion.
-- `extraApy: BigDecimal!` — incentive-distributions portion.
 - `allocatorMaxBoostApy: BigDecimal!` — max additional APY available via boost (Mainnet only; `0` on Gnosis).
 - `feePercent: Int!` — operator fee in basis points (1000 = 10%).
 - `lastFeePercent: Int` — previous fee in basis points.

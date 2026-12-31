@@ -7,7 +7,7 @@ A one-screen cheat sheet for the data-query skill. Scan this **before** doing ma
 | Field shape | Unit | Example | How to use |
 |---|---|---|---|
 | `shares`, `assets`, `totalAssets`, `balance`, `*EarnedAssets`, `mintedOsTokenShares`, `exitingAssets`, `borrowedAssets`, `capacity` | **wei** (1e18) | `"1234500000000000000"` = 1.2345 ETH | Divide by 1e18. Use `BigInt`; never JS `Number` for arithmetic. |
-| `apy`, `baseApy`, `extraApy`, `allocatorMaxBoostApy`, `Aave.borrowApy`, `Aave.supplyApy`, `osTokens.apy`, `*Snapshot.apy`, `PeriodicDistribution.apy` | **percent already** (decimal string) | `"2.71"` = 2.71% | Parse float, append `%`. Do NOT multiply by 100. |
+| `apy`, `baseApy`, `allocatorMaxBoostApy`, `Aave.borrowApy`, `Aave.supplyApy`, `osTokens.apy`, `*Snapshot.apy` | **percent already** (decimal string) | `"2.71"` = 2.71% | Parse float, append `%`. Do NOT multiply by 100. |
 | `Allocator.ltv`, `LeverageStrategyPosition.borrowLtv` | **decimal ratio 0..1** | `"0.903"` = 90.3% LTV | Multiply by 100 to display as percent. NOT consistent with `apy`. |
 | `feePercent` | **basis points** | `1000` = 10%; `100` = 1% | Divide by 100. Range 0–10000. |
 | `OsTokenConfig.ltvPercent`, `liqThresholdPercent`, `leverageMaxMintLtvPercent` | **percent × 1e16** | `"900000000000000000"` = 90% | Divide by 1e16. NOT basis points. |
@@ -15,7 +15,7 @@ A one-screen cheat sheet for the data-query skill. Scan this **before** doing ma
 | `rate` (Vault) | wei per 1e18 shares | `"1050000000000000000"` = 1.05 assets per share | `userAssets = userShares × rate / 1e18`. |
 | `ExchangeRate.osTokenAssetsRate` | decimal string | `"0.96"` = 1 osETH share is worth 0.96 ETH | Multiply osToken share count by rate. |
 | `ExchangeRate.assetsUsdRate`, `*UsdRate` | decimal string | `"1850.5"` = $1850.50 per 1 ETH (GNO on Gnosis) | Multiply asset amount (in human units after wei division) by rate. |
-| `Checkpoint.timestamp`, `ExitRequest.timestamp`, `ExitRequest.withdrawalTimestamp`, `AllocatorAction.createdAt`, `Vault.createdAt`/`rewardsTimestamp`/`lastFeeUpdateTimestamp`, `PeriodicDistribution.startTimestamp`/`endTimestamp` | **Unix seconds** | `1778570771` | Compare with `Math.floor(Date.now() / 1000)`. |
+| `Checkpoint.timestamp`, `ExitRequest.timestamp`, `ExitRequest.withdrawalTimestamp`, `AllocatorAction.createdAt`, `Vault.createdAt`/`rewardsTimestamp`/`lastFeeUpdateTimestamp` | **Unix seconds** | `1778570771` | Compare with `Math.floor(Date.now() / 1000)`. |
 | `VaultSnapshot.timestamp`, `AllocatorSnapshot.timestamp` | **microseconds** (Unix seconds × 1e6) | `1778457600000000` = 2026-05-11 00:00:00 UTC | Snapshots are at exact UTC 00:00 daily. For range filters: `timestamp_gte: (Math.floor(Date.now()/1000) - N*86400) * 1e6`. |
 | `chainId` | integer | `1`, `100`, `560048` | Plain JS number. |
 
@@ -39,7 +39,7 @@ For the skill: surface the real value, but annotate when below the threshold —
 
 ### APY is weekly-averaged and already annualised
 
-`Vault.apy`, `Allocator.apy`, `*Snapshot.apy`, `PeriodicDistribution.apy` are server-computed weekly averages, already annualised, already in **percent** as a decimal string (e.g. `"2.714"` = 2.71%). Use directly — do NOT multiply by 100, do NOT re-annualise.
+`Vault.apy`, `Allocator.apy`, `*Snapshot.apy` are server-computed weekly averages, already annualised, already in **percent** as a decimal string (e.g. `"2.714"` = 2.71%). Use directly — do NOT multiply by 100, do NOT re-annualise.
 
 ### LtvStatus is precomputed; HF you compute manually
 
@@ -108,7 +108,7 @@ If the user asks about a field that is not listed in any entity section above, d
 }
 ```
 
-Replace `"Vault"` with the entity name in question (`Allocator`, `LeverageStrategyPosition`, `DistributorClaim`, `VestingEscrow`, …). The response lists every field currently deployed on prod plus its type. If the field the user asked about is missing from the result, say so honestly to the user — do not invent it. If the field exists, use it once and quote its real type.
+Replace `"Vault"` with the entity name in question (`Allocator`, `LeverageStrategyPosition`, `VestingEscrow`, …). The response lists every field currently deployed on prod plus its type. If the field the user asked about is missing from the result, say so honestly to the user — do not invent it. If the field exists, use it once and quote its real type.
 
 Backend GraphQL also supports introspection (same shape). Use the same procedure against `{net}-api.stakewise.io/graphql` when you need to verify a backend-only field (e.g. vault flags, scoring breakdown).
 
