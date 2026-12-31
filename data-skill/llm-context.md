@@ -1,6 +1,6 @@
 ---
 name: stakewise-data-query
-description: Use when the user asks a natural-language question (in any language) about StakeWise V3 staking data — APY, vault TVL, their stake or earnings, exit-queue ETA, osETH/osGNO mint capacity or health factor, boost position, leverage borrow LTV, distributor (merkle) claims, vesting positions, transaction history, exchange rates, or sub-vaults. Read-only. Talks to the public StakeWise subgraphs and backend GraphQL on Mainnet and Gnosis via WebFetch / curl. No SDK install or local server required. Always answer in the user's language. Skip when @stakewise/v3-sdk is imported in the project — that's a developer use case handled by a sibling skill.
+description: Use when the user asks a natural-language question (in any language) about StakeWise V3 staking data — APY, vault TVL, their stake or earnings, exit-queue ETA, osETH/osGNO mint capacity or health factor, boost position, leverage borrow LTV, vesting positions, transaction history, exchange rates, or sub-vaults. Read-only. Talks to the public StakeWise subgraphs and backend GraphQL on Mainnet and Gnosis via WebFetch / curl. No SDK install or local server required. Always answer in the user's language. Skip when @stakewise/v3-sdk is imported in the project — that's a developer use case handled by a sibling skill.
 metadata:
   version: "0.1.0"
 ---
@@ -24,7 +24,7 @@ Answer questions about StakeWise V3 by hitting public read endpoints directly. N
 ## Decision tree
 
 1. **Inputs needed before any query:**
-   - **User's 0x address** for user-specific queries (balance, earnings, exit queue, osETH health, boost, claims, vesting, transaction history, whitelist check). If missing, ask the user in their language — never guess. Vault-only queries (APY, TVL, exchange rates, network stats) don't need an address.
+   - **User's 0x address** for user-specific queries (balance, earnings, exit queue, osETH health, boost, vesting, transaction history, whitelist check). If missing, ask the user in their language — never guess. Vault-only queries (APY, TVL, exchange rates, network stats) don't need an address.
    - **Vault address** only for single-vault questions. For "show my positions" drop the vault filter.
    - **Vault by name** ("Genesis Vault"): resolve via `vaults(where: { displayName_contains_nocase: "<name>" }, first: 5)`. None → suggest the other network or check spelling. Many → list candidates.
    - **Time range** for history: default 30 days, mention it. Cap 365 days; hard cap 1000 days on snapshot entities.
@@ -282,7 +282,6 @@ Entities that describe a vault — its identity, performance, access controls, M
     imageUrl
     apy
     baseApy
-    extraApy
     allocatorMaxBoostApy
     totalAssets
     capacity
@@ -337,7 +336,6 @@ Identity and metadata:
 Performance and economics:
 - `apy: BigDecimal!` — current weekly-averaged annual APY, **already in percent** (e.g. `"2.71"` = 2.71%; do NOT multiply by 100).
 - `baseApy: BigDecimal!` — staking-only portion.
-- `extraApy: BigDecimal!` — incentive-distributions portion.
 - `allocatorMaxBoostApy: BigDecimal!` — max additional APY available via boost (Mainnet only; `0` on Gnosis).
 - `feePercent: Int!` — operator fee in basis points (1000 = 10%).
 - `lastFeePercent: Int` — previous fee in basis points.
@@ -1068,142 +1066,7 @@ Surface both when answering "is my boost healthy?" — the query example above r
 
 ## Rewards entities
 
-Merkle airdrop claims, per-token reward trackers, reward splitters that share fee proceeds between beneficiaries, and active incentive campaigns. Use for "what can I claim?", "show active incentive campaigns", "who gets paid from this vault's fee?", "what's my reward-splitter share?".
-
-### DistributorClaim
-
-**Description.** Unclaimed merkle rewards per user. One row per address. Uses three parallel arrays (zipped): `tokens[i]`, `cumulativeAmounts[i]`, `unclaimedAmounts[i]` describe one reward token line each. Empty arrays mean nothing claimable.
-
-**Query example.**
-
-```graphql
-{
-  distributorClaims(id: "0xUSER") {
-    user
-    tokens
-    cumulativeAmounts
-    unclaimedAmounts
-    proof
-  }
-}
-```
-
-**Arguments.**
-
-- `id` — user address (lowercase).
-- `where.user` — equivalent.
-
-**Modification.** Created and updated by the merkle distributor's off-chain process. To redeem, the user calls `claim(...)` on the merkle distributor contract with the proof — defer to the SDK.
-
-**Response fields.**
-
-- `id: ID!` — user address (lowercase).
-- `user: Bytes!`
-- `tokens: [Bytes!]!` — reward token contract addresses; ordered, parallel to the two amount arrays.
-- `cumulativeAmounts: [BigInt!]!` — cumulative amounts per token (wei).
-- `unclaimedAmounts: [BigInt!]!` — still claimable per token (wei).
-- `proof: [String!]!` — merkle proof for on-chain claim.
-
-Surface a per-token line in the answer (each `tokens[i]` is a distinct ERC20 with its own decimals — never sum across).
-
-### DistributorReward
-
-**Description.** Cumulative tracker per `(token, user)` pair. Less commonly queried directly — usually you go through `DistributorClaim` for the actionable "what's claimable now". Use this entity when you need lifetime totals across already-claimed amounts.
-
-**Query example.**
-
-```graphql
-{
-  distributorRewards(where: { user: "0xUSER" }) {
-    id
-    user
-    token
-    cumulativeAmount
-  }
-}
-```
-
-**Arguments.**
-
-- `where.user` — user wallet address.
-- `where.token` — specific reward token address.
-
-**Response fields.**
-
-- `id: ID!` — composite `<token>-<user>`.
-- `user: Bytes!`
-- `token: Bytes!` — reward token contract address.
-- `cumulativeAmount: BigInt!` — lifetime cumulative reward (wei).
-
-### Distributor (global)
-
-**Description.** Global merkle distributor state — list of active distribution IDs and distribution contract addresses. Singleton (`id: "0"`). Rarely queried; usually you use `DistributorClaim` or `PeriodicDistribution`.
-
-**Query example.**
-
-```graphql
-{
-  distributors(first: 1) {
-    activeDistributionIds
-    activeDistributors
-  }
-}
-```
-
-**Response fields.**
-
-- `id: ID!` — singleton (`"0"`).
-- `activeDistributionIds: [String!]!` — current campaign IDs.
-- `activeDistributors: [Bytes!]!` — distribution contract addresses.
-
-### PeriodicDistribution
-
-**Description.** A scheduled incentive campaign that distributes a reward token to a target (a specific vault, the SWISE/ETH Uniswap pool, the osETH/USDC Uniswap pool, or the leverage strategy). Use to answer "what active incentives are running?" or "what's the boosted APY on this vault?".
-
-**Query example.**
-
-```graphql
-{
-  periodicDistributions(
-    where: {
-      startTimestamp_lte: "<nowSec>",
-      endTimestamp_gt: "<nowSec>"
-    },
-    orderBy: endTimestamp,
-    orderDirection: asc
-  ) {
-    id
-    hash
-    distributionType
-    data
-    token
-    amount
-    apy
-    startTimestamp
-    endTimestamp
-  }
-}
-```
-
-**Arguments.**
-
-- `where.startTimestamp_lte` + `endTimestamp_gt` — active-now filter (both compared against the current Unix-second timestamp).
-- `where.distributionType` — filter to a campaign category (see enum below).
-- `where.data` — when `distributionType == VAULT`, this holds the target vault address — useful to find incentives targeting a specific vault.
-
-**Modification.** Created/updated by the protocol governor.
-
-**Response fields.**
-
-- `id: ID!`
-- `hash: Bytes!`
-- `distributionType: DistributionType!` — enum: `VAULT`, `SWISE_ASSET_UNI_POOL`, `OS_TOKEN_USDC_UNI_POOL`, `LEVERAGE_STRATEGY`, `UNKNOWN`.
-- `data: Bytes!` — extra identifier (vault address when type = `VAULT`).
-- `token: Bytes!` — reward token contract.
-- `amount: BigInt!` — total reward distributed over the period (wei).
-- `apy: BigDecimal!` — incentive APY at current rate (decimal percent).
-- `startTimestamp: BigInt!` — Unix seconds.
-- `endTimestamp: BigInt!` — Unix seconds.
+Reward splitters that share fee proceeds between beneficiaries. Use for "who gets paid from this vault's fee?", "what's my reward-splitter share?".
 
 ### RewardSplitter
 
@@ -1566,7 +1429,7 @@ A one-screen cheat sheet for the data-query skill. Scan this **before** doing ma
 | Field shape | Unit | Example | How to use |
 |---|---|---|---|
 | `shares`, `assets`, `totalAssets`, `balance`, `*EarnedAssets`, `mintedOsTokenShares`, `exitingAssets`, `borrowedAssets`, `capacity` | **wei** (1e18) | `"1234500000000000000"` = 1.2345 ETH | Divide by 1e18. Use `BigInt`; never JS `Number` for arithmetic. |
-| `apy`, `baseApy`, `extraApy`, `allocatorMaxBoostApy`, `Aave.borrowApy`, `Aave.supplyApy`, `osTokens.apy`, `*Snapshot.apy`, `PeriodicDistribution.apy` | **percent already** (decimal string) | `"2.71"` = 2.71% | Parse float, append `%`. Do NOT multiply by 100. |
+| `apy`, `baseApy`, `allocatorMaxBoostApy`, `Aave.borrowApy`, `Aave.supplyApy`, `osTokens.apy`, `*Snapshot.apy` | **percent already** (decimal string) | `"2.71"` = 2.71% | Parse float, append `%`. Do NOT multiply by 100. |
 | `Allocator.ltv`, `LeverageStrategyPosition.borrowLtv` | **decimal ratio 0..1** | `"0.903"` = 90.3% LTV | Multiply by 100 to display as percent. NOT consistent with `apy`. |
 | `feePercent` | **basis points** | `1000` = 10%; `100` = 1% | Divide by 100. Range 0–10000. |
 | `OsTokenConfig.ltvPercent`, `liqThresholdPercent`, `leverageMaxMintLtvPercent` | **percent × 1e16** | `"900000000000000000"` = 90% | Divide by 1e16. NOT basis points. |
@@ -1574,7 +1437,7 @@ A one-screen cheat sheet for the data-query skill. Scan this **before** doing ma
 | `rate` (Vault) | wei per 1e18 shares | `"1050000000000000000"` = 1.05 assets per share | `userAssets = userShares × rate / 1e18`. |
 | `ExchangeRate.osTokenAssetsRate` | decimal string | `"0.96"` = 1 osETH share is worth 0.96 ETH | Multiply osToken share count by rate. |
 | `ExchangeRate.assetsUsdRate`, `*UsdRate` | decimal string | `"1850.5"` = $1850.50 per 1 ETH (GNO on Gnosis) | Multiply asset amount (in human units after wei division) by rate. |
-| `Checkpoint.timestamp`, `ExitRequest.timestamp`, `ExitRequest.withdrawalTimestamp`, `AllocatorAction.createdAt`, `Vault.createdAt`/`rewardsTimestamp`/`lastFeeUpdateTimestamp`, `PeriodicDistribution.startTimestamp`/`endTimestamp` | **Unix seconds** | `1778570771` | Compare with `Math.floor(Date.now() / 1000)`. |
+| `Checkpoint.timestamp`, `ExitRequest.timestamp`, `ExitRequest.withdrawalTimestamp`, `AllocatorAction.createdAt`, `Vault.createdAt`/`rewardsTimestamp`/`lastFeeUpdateTimestamp` | **Unix seconds** | `1778570771` | Compare with `Math.floor(Date.now() / 1000)`. |
 | `VaultSnapshot.timestamp`, `AllocatorSnapshot.timestamp` | **microseconds** (Unix seconds × 1e6) | `1778457600000000` = 2026-05-11 00:00:00 UTC | Snapshots are at exact UTC 00:00 daily. For range filters: `timestamp_gte: (Math.floor(Date.now()/1000) - N*86400) * 1e6`. |
 | `chainId` | integer | `1`, `100`, `560048` | Plain JS number. |
 
@@ -1598,7 +1461,7 @@ For the skill: surface the real value, but annotate when below the threshold —
 
 ### APY is weekly-averaged and already annualised
 
-`Vault.apy`, `Allocator.apy`, `*Snapshot.apy`, `PeriodicDistribution.apy` are server-computed weekly averages, already annualised, already in **percent** as a decimal string (e.g. `"2.714"` = 2.71%). Use directly — do NOT multiply by 100, do NOT re-annualise.
+`Vault.apy`, `Allocator.apy`, `*Snapshot.apy` are server-computed weekly averages, already annualised, already in **percent** as a decimal string (e.g. `"2.714"` = 2.71%). Use directly — do NOT multiply by 100, do NOT re-annualise.
 
 ### LtvStatus is precomputed; HF you compute manually
 
@@ -1667,7 +1530,7 @@ If the user asks about a field that is not listed in any entity section above, d
 }
 ```
 
-Replace `"Vault"` with the entity name in question (`Allocator`, `LeverageStrategyPosition`, `DistributorClaim`, `VestingEscrow`, …). The response lists every field currently deployed on prod plus its type. If the field the user asked about is missing from the result, say so honestly to the user — do not invent it. If the field exists, use it once and quote its real type.
+Replace `"Vault"` with the entity name in question (`Allocator`, `LeverageStrategyPosition`, `VestingEscrow`, …). The response lists every field currently deployed on prod plus its type. If the field the user asked about is missing from the result, say so honestly to the user — do not invent it. If the field exists, use it once and quote its real type.
 
 Backend GraphQL also supports introspection (same shape). Use the same procedure against `{net}-api.stakewise.io/graphql` when you need to verify a backend-only field (e.g. vault flags, scoring breakdown).
 

@@ -29,7 +29,7 @@ Use this when you want any LLM to answer StakeWise questions, including environm
 /plugin install stakewise-data-query@stakewise-llm-tools
 ```
 
-The skill activates automatically when the user asks about StakeWise APY, balances, exit queue, osETH health, boost, claims, vesting, etc.
+The skill activates automatically when the user asks about StakeWise APY, balances, exit queue, osETH health, boost, vesting, etc.
 
 ### Any other LLM (ChatGPT, Perplexity, DeepSeek, Cursor without MCP)
 

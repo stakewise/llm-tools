@@ -1,6 +1,6 @@
 ---
 name: stakewise-data-query
-description: Use when the user asks a natural-language question (in any language) about StakeWise V3 staking data — APY, vault TVL, their stake or earnings, exit-queue ETA, osETH/osGNO mint capacity or health factor, boost position, leverage borrow LTV, distributor (merkle) claims, vesting positions, transaction history, exchange rates, or sub-vaults. Read-only. Talks to the public StakeWise subgraphs and backend GraphQL on Mainnet and Gnosis via WebFetch / curl. No SDK install or local server required. Always answer in the user's language. Skip when @stakewise/v3-sdk is imported in the project — that's a developer use case handled by a sibling skill.
+description: Use when the user asks a natural-language question (in any language) about StakeWise V3 staking data — APY, vault TVL, their stake or earnings, exit-queue ETA, osETH/osGNO mint capacity or health factor, boost position, leverage borrow LTV, vesting positions, transaction history, exchange rates, or sub-vaults. Read-only. Talks to the public StakeWise subgraphs and backend GraphQL on Mainnet and Gnosis via WebFetch / curl. No SDK install or local server required. Always answer in the user's language. Skip when @stakewise/v3-sdk is imported in the project — that's a developer use case handled by a sibling skill.
 metadata:
   version: "0.1.0"
 ---
@@ -24,7 +24,7 @@ Answer questions about StakeWise V3 by hitting public read endpoints directly. N
 ## Decision tree
 
 1. **Inputs needed before any query:**
-   - **User's 0x address** for user-specific queries (balance, earnings, exit queue, osETH health, boost, claims, vesting, transaction history, whitelist check). If missing, ask the user in their language — never guess. Vault-only queries (APY, TVL, exchange rates, network stats) don't need an address.
+   - **User's 0x address** for user-specific queries (balance, earnings, exit queue, osETH health, boost, vesting, transaction history, whitelist check). If missing, ask the user in their language — never guess. Vault-only queries (APY, TVL, exchange rates, network stats) don't need an address.
    - **Vault address** only for single-vault questions. For "show my positions" drop the vault filter.
    - **Vault by name** ("Genesis Vault"): resolve via `vaults(where: { displayName_contains_nocase: "<name>" }, first: 5)`. None → suggest the other network or check spelling. Many → list candidates.
    - **Time range** for history: default 30 days, mention it. Cap 365 days; hard cap 1000 days on snapshot entities.
